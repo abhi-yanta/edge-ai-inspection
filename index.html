@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edge-AI Quality Inspection System - MSME Suite</title>
+    <!-- Google Fonts for premium industrial aesthetics -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Navigation / Status Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <div class="glow-dot active"></div>
+                <h1>Edge-AI <span class="accent-text">InspectPro</span></h1>
+                <span class="badge version">v2.4-Edge</span>
+            </div>
+            
+            <div class="edge-status-bar">
+                <div class="status-metric">
+                    <span class="label">EDGE HARDWARE</span>
+                    <span class="val font-mono" id="hw-model">Jetson Orin Nano (8GB)</span>
+                </div>
+                <div class="status-metric">
+                    <span class="label">CPU TEMP</span>
+                    <span class="val font-mono warning" id="hw-temp">42.4°C</span>
+                </div>
+                <div class="status-metric">
+                    <span class="label">INFERENCE TIME</span>
+                    <span class="val font-mono success" id="hw-inference">16 ms</span>
+                </div>
+                <div class="status-metric">
+                    <span class="label">SYSTEM FPS</span>
+                    <span class="val font-mono" id="hw-fps">30 FPS</span>
+                </div>
+                <div class="status-metric status-active">
+                    <span class="label">ENGINE STATE</span>
+                    <span class="val status-pill ok" id="engine-state">ACTIVE</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Layout -->
+        <main class="dashboard-grid">
+            
+            <!-- COLUMN 1: Live Feed & CV Calibration -->
+            <section class="card camera-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <svg class="icon" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 9c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3m0 8c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5m0-11c-5.52 0-10 4.48-10 10s4.48 10 10 10 10-4.48 10-10-4.48-10-10-10z"/></svg>
+                        <h2>Live Edge Camera Stream</h2>
+                    </div>
+                    <div class="header-actions">
+                        <span class="feed-resolution">720p @ 30Hz</span>
+                    </div>
+                </div>
+
+                <div class="camera-viewport-container">
+                    <!-- Scanner overlay effect -->
+                    <div class="scanlines"></div>
+                    <div class="laser-scanner" id="laser-line"></div>
+                    
+                    <!-- Simulated camera Canvas -->
+                    <canvas id="camera-canvas" width="640" height="360"></canvas>
+                    
+                    <!-- Calibration helper text overlay -->
+                    <div class="calibration-overlay-info" id="calib-tip">
+                        <p>Calibration Mode Active: Click and drag on the camera feed to draw the Inspection Zone (ROI).</p>
+                    </div>
+
+                    <!-- Defect overlay warning -->
+                    <div class="alert-toast-overlay" id="fail-toast">
+                        <span class="alert-title">CRITICAL DEFECT DETECTED</span>
+                        <span class="alert-desc" id="fail-toast-desc">Part #10432: Circularity Error</span>
+                    </div>
+                </div>
+
+                <!-- Camera and Model Calibration Control Area -->
+                <div class="control-row pt-3">
+                    <div class="control-group flex-1">
+                        <label for="inspect-program">Active Inspection Program</label>
+                        <select id="inspect-program" class="input-select">
+                            <option value="gear">Gear Assembly Inspection (Precision Gear-8T)</option>
+                            <option value="pcb">PCB Component Placement (MicroBoard-V2)</option>
+                            <option value="washer">Metal Washers & Fasteners (Metric-M16)</option>
+                        </select>
+                    </div>
+                    
+                    <button class="btn btn-secondary" id="btn-calibrate">
+                        <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H7c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.04-.42 1.99-1.07 2.75z"/></svg>
+                        <span>Calibrate ROI</span>
+                    </button>
+                </div>
+
+                <div class="calibration-panel" id="calibration-settings">
+                    <h3>AI Inference Calibration Parameters</h3>
+                    <div class="calibration-grid">
+                        <div class="param-slider-group">
+                            <div class="slider-labels">
+                                <span>Detection Confidence Threshold</span>
+                                <span class="val font-mono" id="conf-val">80%</span>
+                            </div>
+                            <input type="range" id="param-confidence" min="50" max="98" value="80" class="input-slider">
+                        </div>
+                        <div class="param-slider-group">
+                            <div class="slider-labels">
+                                <span>Defect Sensitivity (Noise Filter)</span>
+                                <span class="val font-mono" id="sens-val">4.5px</span>
+                            </div>
+                            <input type="range" id="param-sensitivity" min="1" max="15" step="0.5" value="4.5" class="input-slider">
+                        </div>
+                        <div class="param-slider-group">
+                            <div class="slider-labels">
+                                <span>Dimensional Tolerance (mm)</span>
+                                <span class="val font-mono" id="tolerance-val">±0.25mm</span>
+                            </div>
+                            <input type="range" id="param-tolerance" min="5" max="100" step="5" value="25" class="input-slider">
+                        </div>
+                        <div class="param-slider-group select-compact">
+                            <label for="alert-sound-type">Defect Alarm Sound</label>
+                            <select id="alert-sound-type" class="input-select select-sm">
+                                <option value="industrial">Industrial Klaxon</option>
+                                <option value="beep">Short High Beep</option>
+                                <option value="warning">Oscillating Siren</option>
+                                <option value="mute">Muted / Visual Only</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- COLUMN 2: Conveyor Simulator & Edge AI Defect Injector -->
+            <section class="card config-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <svg class="icon" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+                        <h2>Physical Line Simulator & Injection</h2>
+                    </div>
+                </div>
+
+                <!-- Simulation Settings -->
+                <div class="simulation-controls">
+                    <div class="simulation-speed-panel">
+                        <div class="slider-labels">
+                            <span>Conveyor Belt Speed</span>
+                            <span class="val font-mono" id="belt-speed-val">120 px/s</span>
+                        </div>
+                        <input type="range" id="belt-speed" min="0" max="300" value="120" class="input-slider">
+                        
+                        <div class="btn-group pt-2">
+                            <button class="btn btn-primary" id="btn-toggle-belt">Pause Line</button>
+                            <button class="btn btn-secondary btn-sm" id="btn-manual-trigger">Trigger Manual Part</button>
+                        </div>
+                    </div>
+
+                    <!-- Defect Injector Subcard -->
+                    <div class="defect-injector-box">
+                        <div class="injector-title">
+                            <h3>Real-Time Defect Injector</h3>
+                            <span class="badge info">Interactive Testing</span>
+                        </div>
+                        <p class="section-desc">Click a defect below. The next manufactured part passing under the lens will carry that physical anomaly, allowing you to test the AI detection rules instantly.</p>
+                        
+                        <!-- Dynamic options based on active program -->
+                        <div id="defect-triggers" class="defect-buttons-container">
+                            <!-- Injected by JavaScript -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hardware Performance Simulation logs -->
+                <div class="hardware-console">
+                    <div class="console-title">
+                        <span>Edge Device Terminal Console</span>
+                        <span class="console-pill">ON-DEVICE INFERENCE</span>
+                    </div>
+                    <div class="console-body" id="console-logs">
+                        <div class="log-line system">[SYSTEM] Edge-AI Core Engine initialized.</div>
+                        <div class="log-line system">[SYSTEM] Loading ONNX model matching active program...</div>
+                        <div class="log-line success">[SYSTEM] Model loaded successfully. Ready for inference.</div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Analytics Overview & Yield Charts Section -->
+        <section class="dashboard-analytics-row">
+            <!-- Left: Counters Grid -->
+            <div class="analytics-col counter-grid">
+                <div class="stat-card">
+                    <span class="stat-label">TOTAL INSPECTED</span>
+                    <span class="stat-val font-mono" id="stat-total">0</span>
+                    <span class="stat-change text-muted">Active Shift Log</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label text-success">PASSED (OK)</span>
+                    <span class="stat-val font-mono text-success" id="stat-passed">0</span>
+                    <span class="stat-change text-success" id="stat-pass-percent">0%</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label text-danger">REJECTED (NG)</span>
+                    <span class="stat-val font-mono text-danger" id="stat-failed">0</span>
+                    <span class="stat-change text-danger" id="stat-fail-percent">0%</span>
+                </div>
+                <div class="stat-card glow-card" id="yield-card">
+                    <span class="stat-label">YIELD RATE</span>
+                    <span class="stat-val font-mono" id="stat-yield">100.0%</span>
+                    <span class="stat-change" id="yield-status">OPTIMAL</span>
+                </div>
+            </div>
+
+            <!-- Right: Real-time Yield Trend Chart -->
+            <div class="card analytics-chart-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <h2>Inspection Throughput & Yield Trend</h2>
+                    </div>
+                    <div class="legend">
+                        <span class="legend-item"><span class="color-dot pass"></span>Passed</span>
+                        <span class="legend-item"><span class="color-dot fail"></span>Failed</span>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="yield-chart" width="450" height="150"></canvas>
+                </div>
+            </div>
+            
+            <!-- Far Right: Defect Breakdown -->
+            <div class="card analytics-breakdown-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <h2>Defect Distribution</h2>
+                    </div>
+                </div>
+                <div class="breakdown-list" id="defect-breakdown">
+                    <div class="empty-state">No defects logged in this session yet.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Live Shift Logging Table -->
+        <section class="card logs-card">
+            <div class="card-header">
+                <div class="card-title">
+                    <svg class="icon" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+                    <h2>Live Shift Quality Log</h2>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-secondary btn-sm" id="btn-export-csv">
+                        <svg viewBox="0 0 24 24" width="14" height="14" style="margin-right: 4px;"><path fill="currentColor" d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+                        <span>Export CSV Report</span>
+                    </button>
+                    <button class="btn btn-danger btn-sm" id="btn-clear-logs">Clear Current Session</button>
+                </div>
+            </div>
+            
+            <div class="table-container">
+                <table class="logs-table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Inspection ID</th>
+                            <th>Part Type</th>
+                            <th>Classification</th>
+                            <th>Confidence</th>
+                            <th>Deviation / Metric</th>
+                            <th>Verdict</th>
+                            <th style="text-align: right;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logs-tbody">
+                        <!-- Populated by JavaScript -->
+                        <tr class="empty-row">
+                            <td colspan="8" style="text-align: center; color: var(--text-secondary); padding: 40px 0;">
+                                <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
+                                    <svg viewBox="0 0 24 24" width="32" height="32" style="opacity: 0.3;"><path fill="currentColor" d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2z"/></svg>
+                                    <span>Waiting for conveyor parts to cross inspection threshold...</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="app-footer-bar">
+            <span>MSME Industry 4.0 Suite &copy; 2026 - Edge-AI Inspection Client</span>
+            <span>Status: Connected to Local Loopback</span>
+        </footer>
+    </div>
+
+    <!-- Modal for Detailed Inspection View -->
+    <div class="modal-backdrop" id="details-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Inspection Capture Breakdown</h3>
+                <button class="modal-close" id="btn-close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-details-grid">
+                    <div class="modal-image-panel">
+                        <span class="panel-label">CAMERA CAPTURE SNAPSHOT</span>
+                        <div class="snapshot-canvas-wrapper">
+                            <canvas id="modal-capture-canvas" width="640" height="360"></canvas>
+                        </div>
+                    </div>
+                    <div class="modal-info-panel">
+                        <span class="panel-label">INFERENCE METADATA</span>
+                        <div class="metadata-rows" id="modal-metadata-content">
+                            <!-- Injected dynamically -->
+                        </div>
+                        
+                        <div class="calibration-recalibration-tool">
+                            <h4>Re-Classify (Manual Operator Override)</h4>
+                            <div class="btn-group pt-2">
+                                <button class="btn btn-secondary btn-sm" id="btn-override-ok">Force Accept (OK)</button>
+                                <button class="btn btn-danger btn-sm" id="btn-override-ng">Force Reject (NG)</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script Bundles -->
+    <script src="vision.js"></script>
+    <script src="simulator.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
